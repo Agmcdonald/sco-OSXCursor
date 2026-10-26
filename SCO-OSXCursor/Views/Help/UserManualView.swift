@@ -430,7 +430,7 @@ struct UserManualView: View {
                             icon: "arrow.left.and.right",
                             title: "Swiping & Zooming",
                             description:
-                                "You can also swipe left or right to turn pages. Pinch to zoom into panels. When zoomed in, edge taps are disabled so you can pan around safely—just swipe to navigate."
+                                "You can also swipe left or right to turn pages. Pinch to zoom into panels, or double-tap a panel to zoom straight in on it — the spot you tap stays where your finger was, so you land on the art you aimed at. Double-tap again to zoom back out. On Mac, double-click does the same. When zoomed in, edge taps are disabled so you can pan around safely—just swipe to navigate."
                         )
 
                         FeatureRow(

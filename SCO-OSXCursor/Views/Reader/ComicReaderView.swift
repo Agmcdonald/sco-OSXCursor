@@ -118,6 +118,15 @@ struct ComicReaderView: View {
         @State private var showTapZoneHint = false
         @State private var tapZoneHintWorkItem: DispatchWorkItem? = nil
         @State private var tapZoneChangedWhileSheetOpen = false
+        // Centre-zone taps: one toggles the controls, two zoom in on the spot
+        // tapped. The toggle waits out the double-tap window so the second tap
+        // can preempt it (the same debounce the zoomed path already uses).
+        @State private var lastCenterTap: (date: Date, location: CGPoint)? = nil
+        @State private var pendingControlsToggle: DispatchWorkItem? = nil
+        /// Two centre taps within this window = double tap → zoom in
+        private let doubleTapWindow: TimeInterval = 0.3
+        /// How far the two taps of a double tap may land apart (points)
+        private let doubleTapSlop: CGFloat = 44
     #endif
 
     init(comic: Comic) {
@@ -319,6 +328,10 @@ struct ComicReaderView: View {
             .onDisappear {
                 // Clear override so the next comic follows automatic orientation
                 isManualLayoutOverride = false
+                // Don't let a debounced centre tap fire into a closed reader
+                pendingControlsToggle?.cancel()
+                pendingControlsToggle = nil
+                lastCenterTap = nil
             }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: .scoToggleControls)) { _ in
@@ -675,11 +688,50 @@ struct ComicReaderView: View {
                     #endif
                     return
                 }
+                // Vertical scroll has no zoom canvas to anchor a double tap in —
+                // keep its controls toggle instant
+                guard !viewModel.isVerticalScroll else {
+                    #if DEBUG
+                        AppLog.reader.debug("🎛️ [ComicReaderView] Centre zone (vertical) → toggle controls")
+                    #endif
+                    NotificationCenter.default.post(name: .scoToggleControls, object: nil)
+                    return
+                }
+                handleCenterTap(at: location)
+            }
+        }
+
+        /// Centre-zone tap: a second tap on the same spot within the double-tap
+        /// window zooms the page in there (cancelling the first tap's controls
+        /// toggle); a lone tap toggles the controls once the window passes.
+        private func handleCenterTap(at location: CGPoint) {
+            let now = Date()
+            if let last = lastCenterTap,
+                now.timeIntervalSince(last.date) < doubleTapWindow,
+                hypot(location.x - last.location.x, location.y - last.location.y) < doubleTapSlop
+            {
+                lastCenterTap = nil
+                pendingControlsToggle?.cancel()
+                pendingControlsToggle = nil
                 #if DEBUG
-                    AppLog.reader.debug("🎛️ [ComicReaderView] Centre zone → toggle controls")
+                    AppLog.reader.debug("🔍 [ComicReaderView] Centre double tap → zoom in at tapped point")
                 #endif
+                NotificationCenter.default.post(
+                    name: .scoZoomToPoint, object: nil, userInfo: ["point": location]
+                )
+                return
+            }
+
+            #if DEBUG
+                AppLog.reader.debug("🎛️ [ComicReaderView] Centre zone → toggle controls (debounced)")
+            #endif
+            lastCenterTap = (now, location)
+            pendingControlsToggle?.cancel()
+            let work = DispatchWorkItem {
                 NotificationCenter.default.post(name: .scoToggleControls, object: nil)
             }
+            pendingControlsToggle = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + doubleTapWindow, execute: work)
         }
     #endif
 

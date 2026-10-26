@@ -80,6 +80,114 @@ struct ReaderZoomMathTests {
         #expect(topLeading == CGPoint(x: -500, y: -300))
     }
 
+    // MARK: - Double-tap zoom
+
+    /// Double tap on a spot: that spot's art must end up under the finger,
+    /// exactly like a pinch anchored there.
+    @Test func doubleTappedSpotStaysUnderTheFinger() {
+        let viewSize = CGSize(width: 800, height: 1200)
+        // A panel left of centre, two thirds down — well inside the pan bounds
+        // at 2.5×, so no clamping interferes
+        let tap = CGPoint(x: 360, y: 700)
+        let scale = ReaderZoomMath.doubleTapScale
+        let offset = ReaderZoomMath.tapZoomOffset(
+            viewPoint: tap, viewSize: viewSize, toScale: scale)
+
+        let anchor = ReaderZoomMath.anchorPoint(viewPoint: tap, viewSize: viewSize)
+        // Content point under the tap at fit scale…
+        let cx = anchor.x
+        let cy = anchor.y
+        // …still projects to the tap after zooming
+        #expect(abs(cx * scale + offset.width - anchor.x) < 0.001)
+        #expect(abs(cy * scale + offset.height - anchor.y) < 0.001)
+    }
+
+    @Test func doubleTapAtTheCentreStaysCentred() {
+        let viewSize = CGSize(width: 800, height: 1200)
+        let offset = ReaderZoomMath.tapZoomOffset(
+            viewPoint: CGPoint(x: 400, y: 600), viewSize: viewSize, toScale: 2.5)
+        #expect(abs(offset.width) < 0.001)
+        #expect(abs(offset.height) < 0.001)
+    }
+
+    /// A tap in the very corner lands exactly on the pan limit: the corner is
+    /// as far as the page can travel, so the spot is shown without pulling
+    /// blank space in beside it.
+    @Test func doubleTapInTheCornerLandsExactlyAtThePanLimit() {
+        let viewSize = CGSize(width: 800, height: 1200)
+        let scale: CGFloat = 2.5
+        let maxX = (scale - 1) * viewSize.width / 2
+        let maxY = (scale - 1) * viewSize.height / 2
+
+        let topLeft = ReaderZoomMath.tapZoomOffset(
+            viewPoint: .zero, viewSize: viewSize, toScale: scale)
+        #expect(abs(topLeft.width - maxX) < 0.001)
+        #expect(abs(topLeft.height - maxY) < 0.001)
+
+        let bottomRight = ReaderZoomMath.tapZoomOffset(
+            viewPoint: CGPoint(x: viewSize.width, y: viewSize.height), viewSize: viewSize,
+            toScale: scale)
+        #expect(abs(bottomRight.width + maxX) < 0.001)
+        #expect(abs(bottomRight.height + maxY) < 0.001)
+    }
+
+    /// Wherever the tap lands, the page never ends up pannable-out-of-bounds.
+    @Test func doubleTapOffsetAlwaysStaysInsideThePanBounds() {
+        let viewSize = CGSize(width: 800, height: 1200)
+        let scale = ReaderZoomMath.doubleTapScale
+        let maxX = (scale - 1) * viewSize.width / 2
+        let maxY = (scale - 1) * viewSize.height / 2
+
+        for fx in stride(from: 0.0, through: 1.0, by: 0.1) {
+            for fy in stride(from: 0.0, through: 1.0, by: 0.1) {
+                let offset = ReaderZoomMath.tapZoomOffset(
+                    viewPoint: CGPoint(
+                        x: CGFloat(fx) * viewSize.width, y: CGFloat(fy) * viewSize.height),
+                    viewSize: viewSize,
+                    toScale: scale
+                )
+                #expect(abs(offset.width) <= maxX + 0.001)
+                #expect(abs(offset.height) <= maxY + 0.001)
+            }
+        }
+    }
+
+    /// Zooming in on a spot while already zoomed (remembered book zoom) keeps
+    /// that spot fixed too.
+    @Test func doubleTapFromAnAlreadyZoomedStateKeepsItsSpot() {
+        let viewSize = CGSize(width: 800, height: 1200)
+        let fromScale: CGFloat = 1.5
+        let committed = CGSize(width: 60, height: -40)
+        let tap = CGPoint(x: 420, y: 640)
+        let toScale: CGFloat = 2.5
+
+        let offset = ReaderZoomMath.tapZoomOffset(
+            viewPoint: tap, viewSize: viewSize, fromScale: fromScale, toScale: toScale,
+            committedOffset: committed)
+
+        let anchor = ReaderZoomMath.anchorPoint(viewPoint: tap, viewSize: viewSize)
+        let cx = (anchor.x - committed.width) / fromScale
+        let cy = (anchor.y - committed.height) / fromScale
+        #expect(abs(cx * toScale + offset.width - anchor.x) < 0.001)
+        #expect(abs(cy * toScale + offset.height - anchor.y) < 0.001)
+    }
+
+    @Test func doubleTapScaleIsInsideThePinchLimits() {
+        #expect(ReaderZoomMath.doubleTapScale > ReaderZoomMath.snapToFitBelow)
+        #expect(ReaderZoomMath.doubleTapScale < ReaderZoomMath.maxScale)
+        // A double tap settles as-is — it never springs back to fit
+        #expect(ReaderZoomMath.settledScale(ReaderZoomMath.doubleTapScale) == ReaderZoomMath.doubleTapScale)
+    }
+
+    @Test func viewPointAnchorMatchesTheEquivalentUnitPoint() {
+        let viewSize = CGSize(width: 1000, height: 600)
+        let fromUnit = ReaderZoomMath.anchorPoint(
+            startAnchor: UnitPoint(x: 0.25, y: 0.75), viewSize: viewSize)
+        let fromPoint = ReaderZoomMath.anchorPoint(
+            viewPoint: CGPoint(x: 250, y: 450), viewSize: viewSize)
+        #expect(fromUnit == fromPoint)
+    }
+
     // MARK: - Rubber band + settle
 
     @Test func rubberBandIsIdentityInsideLimits() {

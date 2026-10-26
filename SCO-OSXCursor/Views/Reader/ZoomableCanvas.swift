@@ -24,6 +24,9 @@ enum ReaderZoomMath {
     static let maxScale: CGFloat = 4.0
     /// Scales below this settle back to exactly 1.0 (prevents tiny lingering zooms)
     static let snapToFitBelow: CGFloat = 1.02
+    /// Scale a double tap zooms to — close enough to fill the screen with one
+    /// comic panel, far enough from `maxScale` to leave room to pinch further.
+    static let doubleTapScale: CGFloat = 2.5
 
     /// Converts a gesture's `UnitPoint` anchor into center-origin view coordinates
     /// (the space `offset(_:)` works in).
@@ -31,6 +34,15 @@ enum ReaderZoomMath {
         CGPoint(
             x: (startAnchor.x - 0.5) * viewSize.width,
             y: (startAnchor.y - 0.5) * viewSize.height
+        )
+    }
+
+    /// Converts a point in view coordinates (top-left origin, the way taps are
+    /// reported) into the same center-origin space.
+    static func anchorPoint(viewPoint: CGPoint, viewSize: CGSize) -> CGPoint {
+        CGPoint(
+            x: viewPoint.x - viewSize.width / 2,
+            y: viewPoint.y - viewSize.height / 2
         )
     }
 
@@ -72,6 +84,27 @@ enum ReaderZoomMath {
     ) -> CGFloat {
         let clamped = Swift.min(Swift.max(raw, minS), maxS)
         return clamped < snapToFitBelow ? minS : clamped
+    }
+
+    /// Offset for a double-tap zoom: the content under `viewPoint` (top-left
+    /// origin view coordinates) stays under that point, then clamped to the pan
+    /// bounds — so a tap near an edge lands as close to the spot as the page
+    /// allows instead of pulling blank space into view.
+    static func tapZoomOffset(
+        viewPoint: CGPoint,
+        viewSize: CGSize,
+        fromScale: CGFloat = 1.0,
+        toScale: CGFloat,
+        committedOffset: CGSize = .zero
+    ) -> CGSize {
+        let anchor = anchorPoint(viewPoint: viewPoint, viewSize: viewSize)
+        let anchored = anchoredOffset(
+            anchor: anchor,
+            fromScale: fromScale,
+            toScale: toScale,
+            committedOffset: committedOffset
+        )
+        return clampedOffset(anchored, viewSize: viewSize, scale: toScale)
     }
 
     /// Clamp a pan offset so the scaled content can't be dragged fully off screen.
@@ -182,9 +215,14 @@ struct ZoomableCanvas<Content: View>: View {
     // Double-tap-to-unzoom detection (zoomed taps only)
     @State private var lastZoomedTapDate: Date? = nil
     @State private var pendingToggleWorkItem: DispatchWorkItem? = nil
+    /// Double-click-to-zoom detection while unzoomed (macOS — on iOS the
+    /// reader's global tap overlay owns unzoomed taps and sends .scoZoomToPoint)
+    @State private var lastUnzoomedTap: (date: Date, point: CGPoint)? = nil
 
     /// Two zoomed taps within this window = double tap → zoom out
     private let doubleTapWindow: TimeInterval = 0.3
+    /// How far the two taps of a double tap may land apart (points)
+    private let doubleTapSlop: CGFloat = 44
     /// Minimum horizontal distance for swipe recognition (points)
     private let swipeThreshold: CGFloat = 80
     /// Maximum vertical-to-horizontal ratio for swipe classification
@@ -227,6 +265,19 @@ struct ZoomableCanvas<Content: View>: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            // Double tap on a spot → zoom in there. The tap arrives in global
+            // coordinates from the reader's tap overlay (which owns the
+            // page-turn zones), so map it into this canvas first.
+            .onReceive(NotificationCenter.default.publisher(for: .scoZoomToPoint)) { note in
+                guard isActive, scale <= 1.01 else { return }
+                guard let global = note.userInfo?["point"] as? CGPoint else { return }
+                let frame = geo.frame(in: .global)
+                guard frame.contains(global) else { return }
+                zoomToPoint(
+                    CGPoint(x: global.x - frame.minX, y: global.y - frame.minY),
+                    viewSize: geo.size
+                )
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .scoToggleZoom)) { _ in
             guard isActive else { return }
@@ -265,6 +316,7 @@ struct ZoomableCanvas<Content: View>: View {
             pendingToggleWorkItem?.cancel()
             pendingToggleWorkItem = nil
             lastZoomedTapDate = nil
+            lastUnzoomedTap = nil
             debugLog("[\(platform)][ZoomableCanvas] 🔄 Reset: scale→\(max(1.0, initialScale)), offset→.zero")
         }
         .onChange(of: scale) { _, newScale in
@@ -347,6 +399,18 @@ struct ZoomableCanvas<Content: View>: View {
                     return
                 }
 
+                #if os(macOS)
+                    // Unzoomed click: a second click on the same spot zooms in
+                    // there. (On iOS unzoomed taps belong to the reader's
+                    // global tap overlay — it knows the page-turn zones — which
+                    // sends .scoZoomToPoint for a double tap.)
+                    if distance < 5 {
+                        onScrubEnded?(dx, value.predictedEndTranslation.width)
+                        handleUnzoomedTap(at: value.startLocation, viewSize: geo.size)
+                        return
+                    }
+                #endif
+
                 // Unzoomed with a pager attached: the pager decides the turn
                 if let onScrubEnded {
                     onScrubEnded(dx, value.predictedEndTranslation.width)
@@ -379,6 +443,53 @@ struct ZoomableCanvas<Content: View>: View {
                     }
                 #endif
             }
+    }
+
+    /// Zoom in anchored on a tapped point. `point` is in this canvas's own
+    /// coordinates (top-left origin); the art under it stays under it.
+    private func zoomToPoint(_ point: CGPoint, viewSize: CGSize) {
+        let target = ReaderZoomMath.doubleTapScale
+        let newOffset = ReaderZoomMath.tapZoomOffset(
+            viewPoint: point,
+            viewSize: viewSize,
+            fromScale: scale,
+            toScale: target,
+            committedOffset: lastOffset
+        )
+
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+            scale = target
+            offset = newOffset
+        }
+        lastScale = target
+        lastOffset = newOffset
+        lastZoomedTapDate = nil
+
+        debugLog(
+            "[\(platform)][ZoomableCanvas] 👆👆 Double tap at (\(Int(point.x)),\(Int(point.y))) → zoom \(target)×")
+
+        if isActive {
+            // Deliberate zoom-in — remember it as the book's zoom, same as pinch
+            NotificationCenter.default.post(
+                name: .scoZoomScaleSettled, object: nil, userInfo: ["scale": target]
+            )
+        }
+    }
+
+    /// Unzoomed tap (macOS click): two in quick succession near the same spot
+    /// zoom in on it. A lone click does nothing — macOS shows the controls on
+    /// hover instead of on tap.
+    private func handleUnzoomedTap(at point: CGPoint, viewSize: CGSize) {
+        let now = Date()
+        if let last = lastUnzoomedTap,
+            now.timeIntervalSince(last.date) < doubleTapWindow,
+            hypot(point.x - last.point.x, point.y - last.point.y) < doubleTapSlop
+        {
+            lastUnzoomedTap = nil
+            zoomToPoint(point, viewSize: viewSize)
+        } else {
+            lastUnzoomedTap = (now, point)
+        }
     }
 
     private func handleZoomedTap() {

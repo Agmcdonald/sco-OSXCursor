@@ -34,7 +34,7 @@ A native Swift/SwiftUI comic collection organizer and reader for macOS and iPadO
 
 ### 📖 Reader
 
-- **Every format**: CBZ/CBR page reader with pinch zoom and smooth page slides, PDF (comic or book mode), EPUB with themes and font sizing
+- **Every format**: CBZ/CBR page reader with pinch zoom, double-tap-to-zoom on the panel you tap, and smooth page slides, PDF (comic or book mode), EPUB with themes and font sizing
 - **Reading styles**: Western, manga (right-to-left), and vertical scroll, with per-book overrides
 - **Progress memory**: Every book reopens exactly where you left it, including zoom and EPUB position
 
