@@ -19,4 +19,8 @@ extension Notification.Name {
     /// level (pinch end, double-tap, zoom toggle). userInfo["scale"]: CGFloat.
     /// ComicReaderView persists it as the book's remembered zoom.
     static let scoZoomScaleSettled = Notification.Name("scoZoomScaleSettled")
+    /// Posted by ComicReaderView's tap overlay on a double tap in the centre
+    /// zone. userInfo["point"]: CGPoint in GLOBAL coordinates — ZoomableCanvas
+    /// maps it into its own frame and zooms in anchored there.
+    static let scoZoomToPoint = Notification.Name("scoZoomToPoint")
 }
