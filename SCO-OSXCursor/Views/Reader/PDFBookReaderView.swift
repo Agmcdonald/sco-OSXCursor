@@ -35,7 +35,8 @@ struct PDFBookReaderView: View {
     @State private var document: PDFDocument?
     @State private var isLoading = true
     @State private var errorMessage: String?
-    @State private var showControls = true
+    // Open straight into the page, no chrome — one tap brings the controls up.
+    @State private var showControls = false
     @State private var searchMatches: [PDFSelection] = []
     @State private var searchIndex = 0
     @State private var searchRevision = 0

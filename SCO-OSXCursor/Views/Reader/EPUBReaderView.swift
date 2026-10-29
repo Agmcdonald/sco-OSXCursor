@@ -58,7 +58,8 @@ struct EPUBReaderView: View {
     @State private var chapters: [EPUBChapter] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
-    @State private var showControls = true
+    // Open straight into the page, no chrome — one tap brings the controls up.
+    @State private var showControls = false
     @State private var autoHideTimer: Timer?
     @State private var showTableOfContents = false
 

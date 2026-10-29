@@ -75,7 +75,8 @@ struct ComicReaderView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var libraryViewModel: LibraryViewModel  // To update progress
     @StateObject private var viewModel = ReaderViewModel()
-    @State private var controlsVisible = true
+    // Open straight into the page, no chrome — one tap brings the controls up.
+    @State private var controlsVisible = false
     @State private var showingMenu = false
     @State private var showingThumbnails = false
     @State private var showingReaderSettings = false
