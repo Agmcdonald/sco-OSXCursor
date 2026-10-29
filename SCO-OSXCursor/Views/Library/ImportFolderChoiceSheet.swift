@@ -2,9 +2,9 @@
 //  ImportFolderChoiceSheet.swift
 //  SCO-OSXCursor
 //
-//  Shown at the start of a multi-book import (Quick Add). Lets the user file
-//  the incoming books into a new or existing folder, or just import them to
-//  the library. Single-book imports skip this entirely.
+//  Shown at the start of an import (Quick Add, drag-and-drop, Organize's
+//  Apply All Ready). Lets the user file the incoming books into a new or
+//  existing folder, or just import them to the library.
 //
 
 import SwiftUI
@@ -20,10 +20,21 @@ struct ImportFolderChoiceSheet: View {
     let bookCountText: String
     /// Existing folders, already sorted for display.
     let folders: [Folder]
+    /// Show the "Don't ask again" toggle. Off for prompts the user explicitly
+    /// asked for (e.g. Organize's "Import Checked into Folder").
+    var offersDontAskAgain = false
     let onChoice: (ImportFolderChoice) -> Void
     let onCancel: () -> Void
 
     @State private var newFolderName = ""
+    /// Applied only when a choice is made — cancelling leaves the setting alone.
+    @State private var dontAskAgain = false
+    @AppStorage(ImportFolderPrompt.askDefaultsKey) private var askFolderOnImport = true
+
+    private func choose(_ choice: ImportFolderChoice) {
+        if offersDontAskAgain && dontAskAgain { askFolderOnImport = false }
+        onChoice(choice)
+    }
 
     private var trimmedNewName: String {
         newFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,11 +61,11 @@ struct ImportFolderChoiceSheet: View {
                                 .font(Typography.body)
                                 .onSubmit {
                                     if !trimmedNewName.isEmpty {
-                                        onChoice(.new(trimmedNewName))
+                                        choose(.new(trimmedNewName))
                                     }
                                 }
                             Button("Create & Add") {
-                                onChoice(.new(trimmedNewName))
+                                choose(.new(trimmedNewName))
                             }
                             .buttonStyle(.plain)
                             .foregroundColor(
@@ -77,7 +88,7 @@ struct ImportFolderChoiceSheet: View {
                             VStack(spacing: Spacing.xs) {
                                 ForEach(folders) { folder in
                                     Button {
-                                        onChoice(.existing(folder.id))
+                                        choose(.existing(folder.id))
                                     } label: {
                                         HStack(spacing: Spacing.sm) {
                                             Image(systemName: folder.icon ?? "folder")
@@ -105,19 +116,35 @@ struct ImportFolderChoiceSheet: View {
 
             Divider().background(BorderColors.subtle)
 
-            // Just import
-            Button {
-                onChoice(.none)
-            } label: {
-                Text("Just Import to Library")
-                    .font(Typography.button)
-                    .foregroundColor(TextColors.primary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Spacing.md)
-                    .background(BackgroundColors.elevated)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            VStack(spacing: Spacing.md) {
+                // Just import
+                Button {
+                    choose(.none)
+                } label: {
+                    Text("Just Import to Library")
+                        .font(Typography.button)
+                        .foregroundColor(TextColors.primary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Spacing.md)
+                        .background(BackgroundColors.elevated)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+
+                if offersDontAskAgain {
+                    Toggle(isOn: $dontAskAgain) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Don't ask again")
+                                .font(Typography.body)
+                                .foregroundColor(TextColors.primary)
+                            Text("Books will import straight to the library. Turn this back on in Settings.")
+                                .font(Typography.bodySmall)
+                                .foregroundColor(TextColors.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
             }
-            .buttonStyle(.plain)
             .padding(Spacing.lg)
         }
         #if os(macOS)

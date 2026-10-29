@@ -457,6 +457,9 @@ struct SettingsView: View {
     // autoEmbedComicInfo — a new Codable field would invalidate saved
     // settings on decode).
     @AppStorage("convertPDFsOnOrganize") private var convertPDFsOnOrganize = false
+    // Read by ImportFolderPrompt.shouldAsk; also cleared by the prompt's
+    // "Don't ask again". Own UserDefaults key, same reasoning as above.
+    @AppStorage(ImportFolderPrompt.askDefaultsKey) private var askFolderOnImport = true
     @ObservedObject private var comicVineQuota = ComicVineQuota.shared
 
     @AppStorage(ComicSource.defaultsKey) private var comicMetadataProvider: String = ComicSource.comicVine.rawValue
@@ -1124,6 +1127,32 @@ struct SettingsView: View {
             .background(BackgroundColors.elevated)
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .opacity(viewModel.settings.rootLibraryPath == nil ? 0.4 : 1)
+
+            // Folder prompt when adding books
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                HStack {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        Text("Ask Which Folder When Adding Books")
+                            .font(Typography.h3)
+                            .foregroundColor(TextColors.primary)
+
+                        Text(
+                            "Quick Add, drag-and-drop and Organize offer to file new books into one of your folders, or a new one. Turn off to import straight to the library."
+                        )
+                        .font(Typography.bodySmall)
+                        .foregroundColor(TextColors.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer()
+
+                    Toggle("", isOn: $askFolderOnImport)
+                        .labelsHidden()
+                }
+            }
+            .padding(Spacing.md)
+            .background(BackgroundColors.elevated)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
 
             // PDF → CBZ conversion on organize
             VStack(alignment: .leading, spacing: Spacing.sm) {

@@ -12,8 +12,8 @@ struct DashboardOverviewView: View {
     @State private var topPublishers: [(String, Int)] = []
     @State private var showingFilePicker = false
     @State private var showingFolderScanner = false
-    // Import paused while the user decides on a home library folder
-    @State private var showingHomeLibraryPrompt = false
+    // Import paused while the user picks a folder to file the books into
+    @State private var showingImportFolderPrompt = false
     @State private var pendingImportURLs: [URL] = []
 
     var body: some View {
@@ -54,14 +54,12 @@ struct DashboardOverviewView: View {
                 handleImport(result)
             }
         )
-        // Offer to set a home library before the first sorted import
+        // Ask which folder to file the incoming books into
         .modifier(
-            HomeLibrarySetupPrompt(
-                isPresented: $showingHomeLibraryPrompt,
+            ImportFolderPrompt(
+                isPresented: $showingImportFolderPrompt,
                 pendingURLs: $pendingImportURLs,
-                onImport: { urls in
-                    Task { await libraryViewModel.importComics(from: urls) }
-                }
+                viewModel: libraryViewModel
             )
         )
     }
@@ -288,9 +286,9 @@ struct DashboardOverviewView: View {
     private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
-            if HomeLibrarySetupPrompt.needsPrompt {
+            if ImportFolderPrompt.shouldAsk {
                 pendingImportURLs = urls
-                showingHomeLibraryPrompt = true
+                showingImportFolderPrompt = true
             } else {
                 Task { await libraryViewModel.importComics(from: urls) }
             }

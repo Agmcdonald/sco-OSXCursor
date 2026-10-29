@@ -341,6 +341,7 @@ struct OrganizeView: View {
                 ImportFolderChoiceSheet(
                     bookCountText: "\(count) book\(count == 1 ? "" : "s")",
                     folders: viewModel.availableFolders,
+                    offersDontAskAgain: folderPromptMode == .allReady,
                     onChoice: { choice in
                         showingFolderPrompt = false
                         let mode = folderPromptMode
@@ -445,8 +446,9 @@ struct OrganizeView: View {
 
                 Button(action: {
                     // More than one book? Offer to file them into a
-                    // folder first. A single book just applies.
-                    if viewModel.readyCount > 1 {
+                    // folder first (unless the user turned that question
+                    // off). A single book just applies.
+                    if viewModel.readyCount > 1 && ImportFolderPrompt.shouldAsk {
                         folderPromptMode = .allReady
                         showingFolderPrompt = true
                     } else {
@@ -556,6 +558,7 @@ struct OrganizeView: View {
                 ImportFolderChoiceSheet(
                     bookCountText: "\(count) book\(count == 1 ? "" : "s")",
                     folders: viewModel.availableFolders,
+                    offersDontAskAgain: folderPromptMode == .allReady,
                     onChoice: { choice in
                         showingFolderPrompt = false
                         let mode = folderPromptMode
@@ -732,7 +735,7 @@ struct OrganizeView: View {
                     Spacer()
 
                     Button {
-                        if viewModel.readyCount > 1 {
+                        if viewModel.readyCount > 1 && ImportFolderPrompt.shouldAsk {
                             folderPromptMode = .allReady
                             showingFolderPrompt = true
                         } else {

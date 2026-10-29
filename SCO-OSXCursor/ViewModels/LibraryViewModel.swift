@@ -1030,6 +1030,26 @@ final class LibraryViewModel: ObservableObject {
         return newComics.map(\.id)
     }
 
+    /// Imports the files, then files every imported book into the chosen user
+    /// folder (see ImportFolderPrompt). `.none` is a plain import.
+    func importComics(from urls: [URL], folderChoice: ImportFolderChoice) async {
+        let ids = await importComics(from: urls)
+        guard !ids.isEmpty else { return }
+
+        let targetFolderID: UUID?
+        switch folderChoice {
+        case .none:
+            targetFolderID = nil
+        case .existing(let id):
+            targetFolderID = id
+        case .new(let name):
+            targetFolderID = await createFolder(named: name)?.id
+        }
+        if let targetFolderID {
+            await addComics(ids, toFolder: targetFolderID)
+        }
+    }
+
     // MARK: - Device Transfer (.scobook)
 
     /// Inserts a book received from another device (see BookPackageImporter).

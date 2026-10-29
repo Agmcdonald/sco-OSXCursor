@@ -127,8 +127,8 @@ struct LibraryView: View {
     // Missing-file recovery (Locate File…)
     @State private var relinkComicID: ComicID?
     @State private var showingRelinkPicker = false
-    // Import paused while the user decides on a home library folder
-    @State private var showingHomeLibraryPrompt = false
+    // Import paused while the user picks a folder to file the books into
+    @State private var showingImportFolderPrompt = false
     @State private var pendingImportURLs: [URL] = []
 
     // Mac → iPad transfer: books queued for "Send to Device…" packaging
@@ -764,14 +764,12 @@ onConvertToCBZ: { convertToCBZForSelected() },
                 handleFileImport(result)
             }
         )
-        // Offer to set a home library before the first sorted import
+        // Ask which folder to file the incoming books into
         .modifier(
-            HomeLibrarySetupPrompt(
-                isPresented: $showingHomeLibraryPrompt,
+            ImportFolderPrompt(
+                isPresented: $showingImportFolderPrompt,
                 pendingURLs: $pendingImportURLs,
-                onImport: { urls in
-                    Task { await viewModel.importComics(from: urls) }
-                }
+                viewModel: viewModel
             )
         )
         // Locate File… — re-link a single missing/moved book
@@ -1734,12 +1732,12 @@ onConvertToCBZ: { convertToCBZForSelected() },
         }
     }
 
-    /// Imports immediately, or pauses to offer setting a home library first
-    /// (auto-sort on, no library folder chosen yet).
+    /// Pauses to ask which folder to file the books into, or imports
+    /// immediately when the user turned that question off.
     private func startImport(_ urls: [URL]) {
-        if HomeLibrarySetupPrompt.needsPrompt {
+        if ImportFolderPrompt.shouldAsk {
             pendingImportURLs = urls
-            showingHomeLibraryPrompt = true
+            showingImportFolderPrompt = true
         } else {
             Task { await viewModel.importComics(from: urls) }
         }
