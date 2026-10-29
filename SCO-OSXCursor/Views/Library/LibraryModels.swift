@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 
 extension UTType {
     static var cbr: UTType {
-        UTType(exportedAs: "com.rarlab.rar-archive")
+        UTType(importedAs: "com.rarlab.rar-archive")
     }
 
     // epub is a well-known public UTType — use the system identifier

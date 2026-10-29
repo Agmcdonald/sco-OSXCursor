@@ -28,6 +28,9 @@ struct ContentView: View {
     // IncomingTransferCoordinator for why this isn't just @State here.
     @StateObject private var incomingTransferCoordinator = IncomingTransferCoordinator()
 
+    /// Book formats the Library importer understands (see importComics).
+    private static let openableExtensions: Set<String> = ["cbz", "cbr", "pdf", "epub"]
+
     init() {
         let libVM = LibraryViewModel(database: DatabaseManager.shared)
         _libraryViewModel = StateObject(wrappedValue: libVM)
@@ -158,14 +161,20 @@ struct ContentView: View {
             WelcomeSheet(hasSeenWelcome: $hasSeenWelcome)
                 .environmentObject(settingsViewModel)
         }
-        // ── Device transfer: receive a .scobook package ──
+        // ── Files opened from outside the app ──
         // AirDrop "Open in Super Comic Organizer", the Files app, and macOS
-        // double-click all land here via the document type in Info.plist.
-        // (Drag-and-drop onto Library/Organize feeds the same coordinator
-        // directly, without going through onOpenURL.)
+        // double-click all land here via the document types in Info.plist.
+        // A .scobook goes to the device-transfer receive flow; a comic/book
+        // file is imported into the Library and opened in the reader.
+        // (Drag-and-drop onto Library/Organize routes files itself, without
+        // going through onOpenURL.)
         .onOpenURL { url in
             AppLog.files.info("[ContentView] Opened URL: \(url.lastPathComponent)")
-            incomingTransferCoordinator.enqueue(url)
+            if url.pathExtension.lowercased() == BookPackage.fileExtension {
+                incomingTransferCoordinator.enqueue(url)
+            } else {
+                openExternalBook(url)
+            }
         }
         .sheet(
             item: $incomingTransferCoordinator.incomingPackage,
@@ -375,6 +384,37 @@ struct ContentView: View {
             UserManualView()
         case .settings:
             SettingsView()
+        }
+    }
+
+    // MARK: - Opening books from outside the app
+
+    /// Imports a comic/book handed to the app by the system and opens it.
+    /// No folder prompt here (unlike Quick Add): the user tapped a book to
+    /// read it, so get them into the reader. It can be filed later.
+    private func openExternalBook(_ url: URL) {
+        guard url.isFileURL,
+            Self.openableExtensions.contains(url.pathExtension.lowercased())
+        else {
+            AppLog.files.error("[ContentView] Ignoring unsupported opened file: \(url.lastPathComponent)")
+            return
+        }
+        importAndRead([url])
+    }
+
+    /// The user asked to open the book, not just file it — so once it's in
+    /// the Library, go straight to the reader. An already-imported book is
+    /// re-matched by path and simply opens.
+    private func importAndRead(_ urls: [URL]) {
+        Task {
+            let ids = await libraryViewModel.importComics(from: urls)
+            guard let id = ids.first,
+                let comic = libraryViewModel.comics.first(where: { $0.id == id })
+            else { return }
+            selectedTab = .library
+            // No grid context — "Up Next" falls back to the library-wide order
+            libraryViewModel.readingOrderIDs = nil
+            libraryViewModel.readingComic = comic
         }
     }
 }
