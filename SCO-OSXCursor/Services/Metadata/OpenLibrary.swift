@@ -223,6 +223,17 @@ struct OLCandidate: Codable, Identifiable {
         guard let json = json, let data = json.data(using: .utf8) else { return [] }
         return (try? JSONDecoder().decode([OLCandidate].self, from: data)) ?? []
     }
+
+    /// Stored candidates whose source this release may still use.
+    static func usableList(_ json: String?) -> [OLCandidate] {
+        decodeList(json).filter { candidate in
+            switch candidate.source {
+            case "googleBooks": return MetadataSources.googleBooksEnabled
+            case "hardcover": return MetadataSources.hardcoverEnabled
+            default: return true
+            }
+        }
+    }
 }
 
 // MARK: - API Client
@@ -380,7 +391,7 @@ extension LibraryViewModel {
     func fetchOpenLibraryMetadata(for comic: Comic, force: Bool) async -> OpenLibraryFetchOutcome {
         guard comic.isEbook else { return .notEbook }
         if !force, comic.metadataFetchedAt != nil { return .alreadyFetched }
-        if !force, !OLCandidate.decodeList(comic.metadataCandidates).isEmpty {
+        if !force, !OLCandidate.usableList(comic.metadataCandidates).isEmpty {
             return .needsChoice
         }
 
@@ -955,7 +966,7 @@ extension LibraryViewModel {
         }
         if let deferredUntil { return .quotaDeferred(deferredUntil) }
         return .failed(
-            "No book found for ISBN \(isbn) on Open Library or Google Books. Recently or independently published books often aren't indexed yet — fill in the fields manually and Save.")
+            "No book found for ISBN \(isbn) on \(MetadataSources.bookSourceList). Recently or independently published books often aren't indexed yet — fill in the fields manually and Save.")
     }
 }
 
@@ -994,7 +1005,7 @@ struct OpenLibraryMatchPicker: View {
     }
 
     private var storedCandidates: [OLCandidate] {
-        OLCandidate.decodeList(comic.metadataCandidates)
+        OLCandidate.usableList(comic.metadataCandidates)
     }
 
     /// What the list shows: manual search results once a search has run,
@@ -1034,7 +1045,7 @@ struct OpenLibraryMatchPicker: View {
                         .foregroundColor(TextColors.tertiary)
                     Text(
                         isSearching
-                            ? "Searching Open Library and Google Books…"
+                            ? "Searching \(MetadataSources.bookSourceList)…"
                             : (searchResults != nil
                                 ? "No results — try fewer words, or just the title."
                                 : "No pending matches — search for the book above.")
@@ -1129,11 +1140,7 @@ struct OpenLibraryMatchPicker: View {
     /// Prefilled with the book's cleaned title so one click usually works.
     private var searchSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(
-                HardcoverConfig.hasToken
-                    ? "Search Open Library, Google Books, and Hardcover"
-                    : "Search Open Library and Google Books"
-            )
+            Text("Search \(MetadataSources.bookSourceList)")
             .font(Typography.caption)
             .foregroundColor(TextColors.secondary)
             HStack(spacing: Spacing.sm) {

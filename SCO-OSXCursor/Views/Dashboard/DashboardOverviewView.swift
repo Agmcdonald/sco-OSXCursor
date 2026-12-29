@@ -8,7 +8,7 @@ struct DashboardOverviewView: View {
     @ObservedObject private var comicVineQuota = ComicVineQuota.shared
     @ObservedObject private var metronQuota = MetronQuota.shared
     @AppStorage(ComicSource.defaultsKey) private var comicMetadataProvider: String =
-        ComicSource.comicVine.rawValue
+        ComicSource.metron.rawValue
     @State private var topPublishers: [(String, Int)] = []
     @State private var showingFilePicker = false
     @State private var showingFolderScanner = false
@@ -109,7 +109,7 @@ struct DashboardOverviewView: View {
     // MARK: - Cards
 
     private var comicVineQuotaCard: some View {
-        let source = ComicSource(rawValue: comicMetadataProvider) ?? .comicVine
+        let source = ComicSource.resolve(comicMetadataProvider)
         return DashboardSectionCard(
             title: source == .metron ? "Metron API" : "ComicVine API",
             subtitle: source == .metron

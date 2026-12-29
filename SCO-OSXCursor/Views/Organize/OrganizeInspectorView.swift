@@ -304,8 +304,7 @@ struct OrganizeInspectorView: View {
                 HStack(spacing: 12) {
                     // Look the book up and fill the fields above for review
                     // BEFORE it gets imported. eBooks use the book sources
-                    // (Open Library / Google Books / Hardcover); comics use
-                    // ComicVine.
+                    // (see MetadataSources); comics use the active ComicSource.
                     Button(action: fetchFromComicVine) {
                         HStack(spacing: 4) {
                             if isFetchingCV {
@@ -322,7 +321,7 @@ struct OrganizeInspectorView: View {
                     .disabled(isFetchingCV)
                     .help(
                         bookFormat == .ebook
-                            ? "Looks this book up on Open Library, Google Books, and Hardcover — no API key needed."
+                            ? "Looks this book up on \(MetadataSources.bookSourceList) — no account needed."
                             : "Looks this comic up on \(ComicSource.current.displayName) (credentials required, set in Settings).")
 
                     Button("Import to Library") {

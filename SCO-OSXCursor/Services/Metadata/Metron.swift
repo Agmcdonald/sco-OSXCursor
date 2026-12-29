@@ -31,9 +31,21 @@ enum ComicSource: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var displayName: String { rawValue }
 
-    /// The user's chosen source; ComicVine when unset (pre-Metron behavior).
+    /// Sources this release may use (see MetadataSources).
+    static var available: [ComicSource] {
+        allCases.filter { $0 != .comicVine || MetadataSources.comicVineEnabled }
+    }
+
+    /// The user's chosen source; Metron when unset or no longer available.
     static var current: ComicSource {
-        ComicSource(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .comicVine
+        resolve(UserDefaults.standard.string(forKey: defaultsKey))
+    }
+
+    static func resolve(_ storedValue: String?) -> ComicSource {
+        guard let source = storedValue.flatMap(ComicSource.init(rawValue:)),
+            available.contains(source)
+        else { return .metron }
+        return source
     }
 }
 
@@ -732,7 +744,7 @@ extension LibraryViewModel {
     ) async -> ComicVineFetchOutcome {
         guard MetronConfig.hasCredentials else { return .noKey }
         if !force, comic.metadataFetchedAt != nil { return .alreadyFetched }
-        if !force, comic.metadataCandidates != nil { return .needsChoice }
+        if !force, !CVCandidate.usableList(comic.metadataCandidates).isEmpty { return .needsChoice }
 
         // A forced re-fetch of a book that already carries a Metron series ID
         // goes straight to that series: the name search can't be trusted to
@@ -970,7 +982,7 @@ extension LibraryViewModel {
     /// the pending candidates are provider-tagged; falls back to setting).
     @MainActor
     func applyProviderLink(_ raw: String, to comic: Comic) async -> ComicVineFetchOutcome {
-        let pending = CVCandidate.decodeList(comic.metadataCandidates)
+        let pending = CVCandidate.usableList(comic.metadataCandidates)
         let useMetron = pending.first?.isMetron ?? (ComicSource.current == .metron)
         return useMetron
             ? await applyMetronLink(raw, to: comic)

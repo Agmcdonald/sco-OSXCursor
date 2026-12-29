@@ -367,7 +367,7 @@ struct ContentView: View {
                     id: "knowledge",
                     icon: "book.closed",
                     title: "Explore your collection's knowledge",
-                    message: "Browse publishers, series, and creators gathered from your collection and ComicVine metadata."
+                    message: "Browse publishers, series, and creators gathered from your collection and online lookups."
                 )
         case .maintenance:
             MaintenanceView(libraryViewModel: libraryViewModel)
@@ -493,7 +493,7 @@ struct WelcomeSheet: View {
                 WelcomeHighlight(
                     icon: "sparkle.magnifyingglass",
                     title: "Auto-organized",
-                    text: "Series, publisher, and issue are detected automatically, with optional ComicVine lookups."
+                    text: "Series, publisher, and issue are detected automatically, with optional Metron lookups."
                 )
                 WelcomeHighlight(
                     icon: "folder",
