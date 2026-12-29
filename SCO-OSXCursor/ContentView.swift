@@ -28,9 +28,6 @@ struct ContentView: View {
     // IncomingTransferCoordinator for why this isn't just @State here.
     @StateObject private var incomingTransferCoordinator = IncomingTransferCoordinator()
 
-    /// Book formats the Library importer understands (see importComics).
-    private static let openableExtensions: Set<String> = ["cbz", "cbr", "pdf", "epub"]
-
     init() {
         let libVM = LibraryViewModel(database: DatabaseManager.shared)
         _libraryViewModel = StateObject(wrappedValue: libVM)
@@ -393,9 +390,7 @@ struct ContentView: View {
     /// No folder prompt here (unlike Quick Add): the user tapped a book to
     /// read it, so get them into the reader. It can be filed later.
     private func openExternalBook(_ url: URL) {
-        guard url.isFileURL,
-            Self.openableExtensions.contains(url.pathExtension.lowercased())
-        else {
+        guard url.isFileURL, BookFiles.isSupported(url) else {
             AppLog.files.error("[ContentView] Ignoring unsupported opened file: \(url.lastPathComponent)")
             return
         }
@@ -404,10 +399,11 @@ struct ContentView: View {
 
     /// The user asked to open the book, not just file it — so once it's in
     /// the Library, go straight to the reader. An already-imported book is
-    /// re-matched by path and simply opens.
+    /// re-matched by path and simply opens. The file itself is never renamed
+    /// or moved: opening a book isn't permission to reorganize it.
     private func importAndRead(_ urls: [URL]) {
         Task {
-            let ids = await libraryViewModel.importComics(from: urls)
+            let ids = await libraryViewModel.importComics(from: urls, leaveFilesInPlace: true)
             guard let id = ids.first,
                 let comic = libraryViewModel.comics.first(where: { $0.id == id })
             else { return }
