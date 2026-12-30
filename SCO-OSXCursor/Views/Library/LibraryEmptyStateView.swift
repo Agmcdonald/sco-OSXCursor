@@ -34,7 +34,7 @@ struct LibraryEmptyStateView: View {
                     .font(Typography.body)
                     .foregroundColor(TextColors.secondary)
 
-                Text("Drag and drop CBZ or PDF files here, or click Add Comics")
+                Text("Drag in CBZ, CBR, PDF, or EPUB files, or a whole folder, or choose Add Comics")
                     .font(Typography.bodySmall)
                     .foregroundColor(TextColors.tertiary)
                     .multilineTextAlignment(.center)

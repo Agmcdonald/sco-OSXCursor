@@ -1743,28 +1743,26 @@ onConvertToCBZ: { convertToCBZForSelected() },
         }
     }
 
-    /// Splits dropped URLs into plain comic files (imported straight into the
-    /// Library, as before) and `.scobook` transfer packages (routed to the
-    /// shared receive flow — they carry their own manifest/folder-choice/
-    /// duplicate-check and aren't something the comic importer understands).
+    /// Sends dropped books and folders to the importer and `.scobook`
+    /// transfer packages to the shared receive flow (they carry their own
+    /// manifest/folder-choice/duplicate-check). Anything else gets a message
+    /// instead of being silently ignored.
     private func routeDroppedURLs(_ urls: [URL]) {
-        var comicURLs: [URL] = []
-        var scobookURLs: [URL] = []
-        for url in urls {
-            let fileExtension = url.pathExtension.lowercased()
-            if fileExtension == BookPackage.fileExtension {
-                scobookURLs.append(url)
-            } else if fileExtension == "cbz" || fileExtension == "pdf" || fileExtension == "zip" {
-                comicURLs.append(url)
-            }
-        }
+        let drop = BookFiles.sortDrop(urls, packageExtension: BookPackage.fileExtension)
 
-        if !scobookURLs.isEmpty {
-            incomingTransferCoordinator.enqueue(urls: scobookURLs)
+        if !drop.packages.isEmpty {
+            incomingTransferCoordinator.enqueue(urls: drop.packages)
         }
-        if !comicURLs.isEmpty {
-            AppLog.library.debug("Importing \(comicURLs.count) dropped files")
-            startImport(comicURLs)
+        if !drop.importable.isEmpty {
+            AppLog.library.debug("Importing \(drop.importable.count) dropped items")
+            startImport(drop.importable)
+        }
+        if let first = drop.unsupported.first {
+            let subject =
+                drop.unsupported.count == 1
+                ? "\(first.lastPathComponent) wasn't added"
+                : "\(drop.unsupported.count) files weren't added"
+            flashComicVineStatus("\(subject). SCO opens CBZ, CBR, PDF, and EPUB files.")
         }
     }
 

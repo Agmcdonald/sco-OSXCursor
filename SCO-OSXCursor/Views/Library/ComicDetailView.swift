@@ -298,9 +298,7 @@ struct ComicDetailView: View {
 
     /// Human list of the active book-metadata sources.
     private static var bookSourceList: String {
-        HardcoverConfig.hasToken
-            ? "Open Library, Google Books, and Hardcover"
-            : "Open Library and Google Books"
+        MetadataSources.bookSourceList
     }
 
     private var openLibrarySection: some View {
@@ -363,9 +361,9 @@ struct ComicDetailView: View {
                     showingMatchPicker = true
                 } label: {
                     Label(
-                        OLCandidate.decodeList(liveComic.metadataCandidates).isEmpty
+                        OLCandidate.usableList(liveComic.metadataCandidates).isEmpty
                             ? "Search Matches…" : "Choose Match…",
-                        systemImage: OLCandidate.decodeList(liveComic.metadataCandidates).isEmpty
+                        systemImage: OLCandidate.usableList(liveComic.metadataCandidates).isEmpty
                             ? "magnifyingglass" : "questionmark.circle"
                     )
                     .font(Typography.button)
@@ -477,7 +475,7 @@ struct ComicDetailView: View {
                 }
 
                 // Offer the picker whenever ambiguous candidates are pending
-                if !CVCandidate.decodeList(liveComic.metadataCandidates).isEmpty {
+                if !CVCandidate.usableList(liveComic.metadataCandidates).isEmpty {
                     Button {
                         showingMatchPicker = true
                     } label: {
@@ -500,7 +498,7 @@ struct ComicDetailView: View {
     /// The provider the user did NOT select in Settings, offered as a
     /// secondary fetch so both are reachable from this sheet.
     private var inactiveComicSource: ComicSource? {
-        ComicSource.allCases.first { $0 != ComicSource.current }
+        ComicSource.available.first { $0 != ComicSource.current }
     }
 
     /// Fetch through `source` (the active provider unless told otherwise).

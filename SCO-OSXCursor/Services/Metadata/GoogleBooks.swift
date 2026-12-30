@@ -229,14 +229,17 @@ final class GoogleBooksService {
     }
 
     /// Exact ISBN lookup. One call returns full volume info incl. description.
+    /// Finds nothing while the service is off (see MetadataSources).
     func lookupByISBN(_ isbn: String) async throws -> GBVolumeInfo? {
-        try await volumes(query: "isbn:\(isbn)", limit: 1).first?.volumeInfo
+        guard MetadataSources.googleBooksEnabled else { return nil }
+        return try await volumes(query: "isbn:\(isbn)", limit: 1).first?.volumeInfo
     }
 
     /// Fuzzy title (+ optional author) search. Tries a strict intitle phrase
     /// first; when that finds nothing (filename-derived titles often carry a
     /// stray word), retries as a relaxed keyword query.
     func search(title: String, author: String?) async throws -> [GBVolumeInfo] {
+        guard MetadataSources.googleBooksEnabled else { return [] }
         var strict = "intitle:\"\(title)\""
         if let author, !author.isEmpty {
             strict += " inauthor:\"\(author)\""

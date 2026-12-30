@@ -28,7 +28,9 @@ enum ComicVineConfig {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static var hasKey: Bool { !apiKey.isEmpty }
+    /// False while the service is switched off, even with a saved key, so no
+    /// request can go out (see MetadataSources).
+    static var hasKey: Bool { MetadataSources.comicVineEnabled && !apiKey.isEmpty }
 }
 
 // MARK: - Hourly Quota Tracker
@@ -184,6 +186,12 @@ struct CVCandidate: Codable, Identifiable, Hashable {
     static func decodeList(_ json: String?) -> [CVCandidate] {
         guard let json = json, let data = json.data(using: .utf8) else { return [] }
         return (try? JSONDecoder().decode([CVCandidate].self, from: data)) ?? []
+    }
+
+    /// Stored candidates that can still be applied. Leftover ComicVine
+    /// suggestions are ignored while that service is off.
+    static func usableList(_ json: String?) -> [CVCandidate] {
+        decodeList(json).filter { $0.isMetron || MetadataSources.comicVineEnabled }
     }
 }
 
@@ -609,6 +617,7 @@ extension LibraryViewModel {
     func applyComicVineCandidate(
         _ candidate: CVCandidate, to comic: Comic, overwrite: Bool = true
     ) async -> ComicVineFetchOutcome {
+        guard MetadataSources.comicVineEnabled else { return .noKey }
         let volume = CVVolumeResult(
             id: candidate.id,
             name: candidate.name,
@@ -971,7 +980,7 @@ struct ComicVineMatchPicker: View {
     @AppStorage("singleTapConfirmMatch") private var singleTapConfirm = false
 
     private var candidates: [CVCandidate] {
-        CVCandidate.decodeList(comic.metadataCandidates)
+        CVCandidate.usableList(comic.metadataCandidates)
     }
 
     var body: some View {
@@ -1220,7 +1229,7 @@ struct ComicVineBatchReviewView: View {
     }
 
     private var candidates: [CVCandidate] {
-        CVCandidate.decodeList(currentComic?.metadataCandidates)
+        CVCandidate.usableList(currentComic?.metadataCandidates)
     }
 
     var body: some View {

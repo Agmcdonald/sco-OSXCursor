@@ -27,7 +27,8 @@ enum HardcoverConfig {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static var hasToken: Bool { !token.isEmpty }
+    /// False while the service is switched off, even with a saved token.
+    static var hasToken: Bool { MetadataSources.hardcoverEnabled && !token.isEmpty }
 
     /// Value for the `authorization` header, normalized to "Bearer …".
     static var authorizationValue: String {

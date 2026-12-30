@@ -424,7 +424,7 @@ struct OrganizeView: View {
                     }
                 }
                 .disabled(viewModel.checkedComicIDs.isEmpty || viewModel.isBatchFetchingCV)
-                .help("Fills metadata for every checked file — eBooks from Open Library, Google Books, and Hardcover; comics from \(ComicSource.current.displayName).")
+                .help("Fills metadata for every checked file — eBooks from \(MetadataSources.bookSourceList); comics from \(ComicSource.current.displayName).")
 
                 if let summary = viewModel.batchCVSummary, !viewModel.isBatchFetchingCV {
                     Text(summary)

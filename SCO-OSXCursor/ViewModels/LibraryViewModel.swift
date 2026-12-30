@@ -712,8 +712,11 @@ final class LibraryViewModel: ObservableObject {
 
     /// Imports the given files/folders and returns the IDs of the books that
     /// were added (used by callers that want to file them into a folder).
+    ///
+    /// `leaveFilesInPlace` catalogs the books without renaming them or moving
+    /// them into the home library — for files the user only asked to open.
     @discardableResult
-    func importComics(from rawURLs: [URL]) async -> [UUID] {
+    func importComics(from rawURLs: [URL], leaveFilesInPlace: Bool = false) async -> [UUID] {
         await MainActor.run {
             isImporting = true
             importProgress = 0.0
@@ -750,7 +753,7 @@ final class LibraryViewModel: ObservableObject {
         // in async contexts under Swift 6.)
         let urls: [URL] = await Task.detached(priority: .userInitiated) {
             OrganizeViewModel.expandComicFileURLs(
-                rawURLs, validExtensions: ["cbz", "cbr", "pdf", "epub"])
+                rawURLs, validExtensions: Array(BookFiles.supportedExtensions))
         }.value
 
         let total = urls.count
@@ -762,7 +765,7 @@ final class LibraryViewModel: ObservableObject {
         // in "Unknown Publisher/<Series>/" awaiting user correction (editing
         // the publisher later re-files them via resortAfterEdit).
         let libraryRoot: URL? =
-            AppSettings.load().autoSortIntoLibrary
+            !leaveFilesInPlace && AppSettings.load().autoSortIntoLibrary
             ? SettingsViewModel().resolveHomeLibraryURL()
             : nil
 
@@ -915,10 +918,11 @@ final class LibraryViewModel: ObservableObject {
                     fileType: fileType
                 )
 
-                // Rename file on disk if the clean name is different (skip bundled comics)
+                // Rename file on disk if the clean name is different (skip
+                // bundled comics and files the user only opened)
                 let isBundledFile = url.path.contains(Bundle.main.bundlePath)
                 let newFileName = extractedComic.cleanFileName
-                if !isBundledFile && newFileName != fileName {
+                if !isBundledFile && !leaveFilesInPlace && newFileName != fileName {
                     let newURL = url.deletingLastPathComponent().appendingPathComponent(newFileName)
                     do {
                         // Avoid overwriting an existing file with the same clean name

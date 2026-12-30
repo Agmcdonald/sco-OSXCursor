@@ -197,19 +197,41 @@ struct SettingsView: View {
                     }
                 }
 
-                // Comic metadata source (routes every comic fetch)
-                settingsSection(title: "Comic Metadata Source", icon: "arrow.triangle.branch") {
-                    comicSourceSettings
+                // Comic metadata source (routes every comic fetch) — only
+                // worth showing when there's a choice to make
+                if ComicSource.available.count > 1 {
+                    settingsSection(title: "Comic Metadata Source", icon: "arrow.triangle.branch") {
+                        comicSourceSettings
+                    }
                 }
 
                 // ComicVine Metadata Section
-                settingsSection(title: "ComicVine Metadata", icon: "network") {
-                    comicVineSettings
+                if MetadataSources.comicVineEnabled {
+                    settingsSection(title: "ComicVine Metadata", icon: "network") {
+                        comicVineSettings
+                    }
                 }
 
                 // Metron Metadata Section
                 settingsSection(title: "Metron Metadata", icon: "books.vertical") {
                     metronSettings
+                }
+
+                // Optional book-source credentials
+                if MetadataSources.googleBooksEnabled {
+                    settingsSection(title: "Google Books", icon: "text.book.closed") {
+                        googleBooksSettings
+                    }
+                }
+                if MetadataSources.hardcoverEnabled {
+                    settingsSection(title: "Hardcover", icon: "text.book.closed") {
+                        hardcoverSettings
+                    }
+                }
+
+                // How fetched matches are reviewed (every source)
+                settingsSection(title: "Metadata Matching", icon: "checkmark.circle") {
+                    matchingSettings
                 }
 
                 // File metadata write-back (ComicInfo.xml)
@@ -462,7 +484,7 @@ struct SettingsView: View {
     @AppStorage(ImportFolderPrompt.askDefaultsKey) private var askFolderOnImport = true
     @ObservedObject private var comicVineQuota = ComicVineQuota.shared
 
-    @AppStorage(ComicSource.defaultsKey) private var comicMetadataProvider: String = ComicSource.comicVine.rawValue
+    @AppStorage(ComicSource.defaultsKey) private var comicMetadataProvider: String = ComicSource.metron.rawValue
     @AppStorage(MetronConfig.usernameDefaultsKey) private var metronUsername: String = ""
     @AppStorage(MetronConfig.passwordDefaultsKey) private var metronPassword: String = ""
     @ObservedObject private var metronQuota = MetronQuota.shared
@@ -477,7 +499,7 @@ struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Picker("Comic metadata source", selection: $comicMetadataProvider) {
-                ForEach(ComicSource.allCases) { source in
+                ForEach(ComicSource.available) { source in
                     Text(source.displayName).tag(source.rawValue)
                 }
             }
@@ -645,6 +667,41 @@ struct SettingsView: View {
                 .background(BorderColors.subtle)
                 .padding(.vertical, Spacing.xs)
 
+            // Live quota readout (mirrors the dashboard widget)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                HStack {
+                    Text("API Calls This Hour")
+                        .font(Typography.h3)
+                        .foregroundColor(TextColors.primary)
+                    Spacer()
+                    Text("\(comicVineQuota.callsInLastHour) / \(ComicVineQuota.hourlyLimit)")
+                        .font(Typography.body)
+                        .foregroundColor(AccentColors.primary)
+                }
+
+                ProgressView(
+                    value: Double(min(comicVineQuota.callsInLastHour, ComicVineQuota.hourlyLimit)),
+                    total: Double(ComicVineQuota.hourlyLimit)
+                )
+                .tint(comicVineQuota.callsInLastHour >= ComicVineQuota.hourlyLimit ? AccentColors.error : AccentColors.primary)
+
+                if let reset = comicVineQuota.nextReset {
+                    Text("Budget starts replenishing \(reset.formatted(date: .omitted, time: .shortened))")
+                        .font(Typography.caption)
+                        .foregroundColor(TextColors.tertiary)
+                } else {
+                    Text("Limited to ~1 request/second and 200 calls per hour per ComicVine's terms.")
+                        .font(Typography.caption)
+                        .foregroundColor(TextColors.tertiary)
+                }
+            }
+        }
+    }
+
+    // MARK: - Book Source Settings
+
+    private var googleBooksSettings: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             // Google Books key (optional) — EPUB book metadata works without
             // one, but Google throttles heavy anonymous use per-IP.
             VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -691,11 +748,11 @@ struct SettingsView: View {
                 }
                 .foregroundColor(googleBooksAPIKey.isEmpty ? TextColors.tertiary : AccentColors.success)
             }
+        }
+    }
 
-            Divider()
-                .background(BorderColors.subtle)
-                .padding(.vertical, Spacing.xs)
-
+    private var hardcoverSettings: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             // Hardcover token (optional) — community catalog with strong
             // indie / digital-first coverage, added as a third book source.
             VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -742,44 +799,13 @@ struct SettingsView: View {
                 }
                 .foregroundColor(hardcoverAPIToken.isEmpty ? TextColors.tertiary : AccentColors.success)
             }
+        }
+    }
 
-            Divider()
-                .background(BorderColors.subtle)
-                .padding(.vertical, Spacing.xs)
+    // MARK: - Match Review Settings
 
-            // Live quota readout (mirrors the dashboard widget)
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                HStack {
-                    Text("API Calls This Hour")
-                        .font(Typography.h3)
-                        .foregroundColor(TextColors.primary)
-                    Spacer()
-                    Text("\(comicVineQuota.callsInLastHour) / \(ComicVineQuota.hourlyLimit)")
-                        .font(Typography.body)
-                        .foregroundColor(AccentColors.primary)
-                }
-
-                ProgressView(
-                    value: Double(min(comicVineQuota.callsInLastHour, ComicVineQuota.hourlyLimit)),
-                    total: Double(ComicVineQuota.hourlyLimit)
-                )
-                .tint(comicVineQuota.callsInLastHour >= ComicVineQuota.hourlyLimit ? AccentColors.error : AccentColors.primary)
-
-                if let reset = comicVineQuota.nextReset {
-                    Text("Budget starts replenishing \(reset.formatted(date: .omitted, time: .shortened))")
-                        .font(Typography.caption)
-                        .foregroundColor(TextColors.tertiary)
-                } else {
-                    Text("Limited to ~1 request/second and 200 calls per hour per ComicVine's terms.")
-                        .font(Typography.caption)
-                        .foregroundColor(TextColors.tertiary)
-                }
-            }
-
-            Divider()
-                .background(BorderColors.subtle)
-                .padding(.vertical, Spacing.xs)
-
+    private var matchingSettings: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             // Batch match-review behavior
             HStack {
                 VStack(alignment: .leading, spacing: Spacing.xs) {

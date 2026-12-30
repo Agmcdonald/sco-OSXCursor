@@ -75,7 +75,7 @@ struct UserManualView: View {
                             icon: "folder.badge.plus",
                             title: "Organize & Add Books: Review First (Mac)",
                             description:
-                                "The Organize & Add Books button routes to the Organize tab, which stages files BEFORE they enter your library. You review what was detected for each book, correct anything that's wrong, fetch metadata (comics from ComicVine or Metron, eBooks from the book sources), and optionally group the batch into a folder — then press Apply to import. Best for big batches or messy filenames you want to verify first."
+                                "The Organize & Add Books button routes to the Organize tab, which stages files BEFORE they enter your library. You review what was detected for each book, correct anything that's wrong, fetch metadata (comics from Metron, eBooks from Open Library), and optionally group the batch into a folder — then press Apply to import. Best for big batches or messy filenames you want to verify first."
                         )
 
                         FeatureRow(
@@ -495,7 +495,7 @@ struct UserManualView: View {
                             icon: "info.circle",
                             title: "Viewing a Book's Info",
                             description:
-                                "To see everything known about a book without editing it, choose 'Show Info' from its right-click/long-press menu, press ⌘I with the book highlighted, or use the ⓘ button in the toolbar (Mac). The Info panel shows the cover, all filled-in metadata (series, creators, summary, tags, rating), which source supplied the metadata (ComicVine, Open Library, Google Books, Hardcover, or entered manually), and file details. On iPad it slides up as a sheet you can drag to full height."
+                                "To see everything known about a book without editing it, choose 'Show Info' from its right-click/long-press menu, press ⌘I with the book highlighted, or use the ⓘ button in the toolbar (Mac). The Info panel shows the cover, all filled-in metadata (series, creators, summary, tags, rating), which source supplied the metadata (Metron, Open Library, or entered manually), and file details. On iPad it slides up as a sheet you can drag to full height."
                         )
 
                         FeatureRow(
@@ -514,9 +514,9 @@ struct UserManualView: View {
 
                         FeatureRow(
                             icon: "sparkle.magnifyingglass",
-                            title: "Comic Metadata: ComicVine or Metron",
+                            title: "Comic Metadata: Metron",
                             description:
-                                "Comics can fetch from two databases: ComicVine (free API key) or Metron (free account, username & password). Pick your preferred source under Settings → Comic Metadata Source — it drives the fetch buttons, right-click fetch, and batch fetch. Both pull publisher, creators, summary, and cover dates; Metron also fills story arcs, characters, teams, and the in-store date. The edit sheet always offers the other source too ('Fetch from … instead'), so you can try both on a stubborn book."
+                                "Comics fetch from Metron, a community-run comic database. Create a free account at metron.cloud, then add your username and password under Settings → Metron Metadata. Fetching fills in publisher, creators, summary, cover and in-store dates, story arcs, characters, and teams."
                         )
 
                         FeatureRow(
@@ -528,9 +528,9 @@ struct UserManualView: View {
 
                         FeatureRow(
                             icon: "books.vertical",
-                            title: "Book Metadata: Open Library, Google Books & Hardcover",
+                            title: "Book Metadata: Open Library",
                             description:
-                                "EPUBs and anything classified as a Book fetch from up to three book databases instead of ComicVine — no account needed for Open Library and Google Books; add a free Hardcover token in Settings for a third source with strong indie coverage. Matching is exact by the book's embedded ISBN when it has one, otherwise by title and author. Recently or independently published books may not be indexed anywhere yet — that's the database, not the app."
+                                "EPUBs and anything classified as a Book fetch from Open Library instead of Metron, with no account needed. Matching is exact by the book's embedded ISBN when it has one, otherwise by title and author. Recently or independently published books may not be indexed there yet — that's the database, not the app."
                         )
 
                         FeatureRow(
@@ -544,7 +544,7 @@ struct UserManualView: View {
                             icon: "checklist",
                             title: "Reviewing Batch Matches",
                             description:
-                                "When you fetch metadata for several books across different series, SCO can stop and let you confirm each match before saving. By default it auto-applies high-confidence matches and only opens the review queue for the uncertain ones — step through them with Confirm, Choose a different match, or Skip. Turn off 'Auto-Apply Confident Matches' in Settings → ComicVine Metadata to review every book instead."
+                                "When you fetch metadata for several books across different series, SCO can stop and let you confirm each match before saving. By default it auto-applies high-confidence matches and only opens the review queue for the uncertain ones — step through them with Confirm, Choose a different match, or Skip. Turn off 'Auto-Apply Confident Matches' in Settings → Metadata Matching to review every book instead."
                         )
 
                         FeatureRow(
@@ -747,10 +747,10 @@ struct UserManualView: View {
                                 detail: "PDFs only — switch between paged comic reading and reflowable book reading.")
                             MenuItemRow(icon: "ipad.and.arrow.forward", name: "Send to Device…",
                                 detail: "Package the book — file, metadata, and reading progress — to AirDrop or save for another device.")
-                            MenuItemRow(icon: "network", name: "Fetch from ComicVine/Metron · Fetch Book Metadata",
-                                detail: "In its own section near the bottom. Look the book up online and fill in details automatically — your chosen comic source (ComicVine or Metron) for comics, Open Library / Google Books / Hardcover for eBooks. The wording changes to match the item type.")
+                            MenuItemRow(icon: "network", name: "Fetch from Metron · Fetch Book Metadata",
+                                detail: "In its own section near the bottom. Look the book up online and fill in details automatically — Metron for comics, Open Library for eBooks. The wording changes to match the item type.")
                             MenuItemRow(icon: "arrow.uturn.backward", name: "Revert [Source] Fetch",
-                                detail: "Shown only after a fetch — puts back the details the book had before you fetched. Named for the source that filled the book (Revert Metron Fetch, Revert ComicVine Fetch, Revert Open Library Fetch…).")
+                                detail: "Shown only after a fetch — puts back the details the book had before you fetched. Named for the source that filled the book (Revert Metron Fetch, Revert Open Library Fetch…).")
                             MenuItemRow(icon: "arrow.clockwise.circle", name: "Regenerate Cover",
                                 detail: "Rebuild the cover thumbnail from the file's first page. Lives with the fetch actions.")
                             MenuItemRow(icon: "folder.badge.questionmark", name: "Locate File…",
